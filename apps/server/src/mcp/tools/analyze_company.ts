@@ -6,11 +6,12 @@ import {
   describeApifyError,
   getCompanyPosts,
   searchCompanies,
-  searchProfiles,
+
   summarizeCompaniesSnapshot,
   summarizePostsSnapshot,
   summarizeProfilesSnapshot,
 } from "../../services/apify.js";
+import { SEARCH_PENDING_MESSAGE, searchProfilesDeferred } from "../../services/pendingSearch.js";
 import { logger } from "../../logger.js";
 import { text } from "./_result.js";
 import { analyzeProspectUrl, summarizeBackground, summarizePath, type ProspectAnalysis } from "./_prospect.js";
@@ -224,7 +225,13 @@ export const analyze_company: ToolHandler<Args> = {
 
       let candidates: { name: string; title: string; linkedinUrl: string }[];
       try {
-        candidates = await searchProfiles({ currentCompanies: [args.company_url], currentJobTitles: role }, ROLE_SEARCH_LIMIT);
+        const res = await searchProfilesDeferred(
+          ctx.company_id,
+          { currentCompanies: [args.company_url], currentJobTitles: role },
+          ROLE_SEARCH_LIMIT,
+        );
+        if (res.status === "pending") return text(SEARCH_PENDING_MESSAGE);
+        candidates = res.profiles;
       } catch (err) {
         logger.error({ err: describeApifyError(err), tool: "analyze_company", step: "role_search" }, "company people search failed");
         return text("Couldn't search that company's people right now. Please try again.", true);

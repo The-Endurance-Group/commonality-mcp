@@ -1,6 +1,7 @@
 import type { ToolContext, ToolHandler } from "@commonality/shared";
 import { chargeCredit, checkQuota, quotaExceededMessage } from "../../auth/quota.js";
-import { describeApifyError, searchProfiles, summarizeProfilesSnapshot, type ProfileSearchFilters } from "../../services/apify.js";
+import { describeApifyError, summarizeProfilesSnapshot, type ApifyProfile, type ProfileSearchFilters } from "../../services/apify.js";
+import { SEARCH_PENDING_MESSAGE, searchProfilesDeferred } from "../../services/pendingSearch.js";
 import { logger } from "../../logger.js";
 import { text } from "./_result.js";
 
@@ -31,9 +32,11 @@ export const search_prospects: ToolHandler<SearchArgs> = {
     };
     const limit = Math.min(Math.max(args.limit ?? 10, 1), 25);
 
-    let profiles;
+    let profiles: ApifyProfile[];
     try {
-      profiles = await searchProfiles(filters, limit);
+      const res = await searchProfilesDeferred(ctx.company_id, filters, limit);
+      if (res.status === "pending") return text(SEARCH_PENDING_MESSAGE);
+      profiles = res.profiles;
     } catch (err) {
       logger.error({ err: describeApifyError(err), tool: "search_prospects" }, "profile search failed");
       return text("Search failed. Try again.", true);
